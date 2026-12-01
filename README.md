@@ -15,7 +15,7 @@ Um kanban pessoal para organizar tarefas com **datas**, **prioridades** e **lemb
 - **Quadro kanban** com as colunas A fazer, Fazendo e Feito, com arrastar e soltar no mouse, no toque (segurar e arrastar) e no teclado.
 - **Datas em qualquer período**: filtros Hoje, Esta semana, Este mês, Tudo ou um intervalo personalizado. Tarefas atrasadas nunca somem da visão atual.
 - **Lembretes push** configuráveis por tarefa (na hora, 15 min, 1 h, 1 dia ou 1 semana antes). Tocar na notificação abre a tarefa.
-- **Sincronização** entre notebook e celular, com login por código enviado por e-mail.
+- **Sincronização** entre notebook e celular, com login por e-mail e senha.
 - **App instalável** (PWA) com ícone, tela cheia e modo escuro automático.
 
 <p align="center"><img src="docs/board-dark.png" alt="Modo escuro" width="640" /></p>
@@ -57,7 +57,7 @@ Algumas decisões:
 - **Atualizações otimistas.** A interface muda na hora e desfaz a mudança se o servidor recusar.
 - **Ordenação por posição fracionária.** Ao soltar um card entre dois outros, ele recebe a média das posições vizinhas, então só uma linha é gravada.
 - **Banco como fonte da verdade dos lembretes.** Um trigger calcula `remind_at` e rearma o lembrete quando a data muda ([migration](supabase/migrations/20261130000000_init.sql)).
-- **Login por código, não por link.** No iPhone, o app instalado e o Safari não compartilham cookies, então um link mágico faria login no lugar errado.
+- **Login por senha, não por link mágico.** No iPhone, o app instalado e o Safari não compartilham cookies, então um link mágico faria login no lugar errado.
 
 ## Rodando localmente
 
@@ -73,15 +73,14 @@ Sem variáveis de ambiente, o app abre direto na demonstração em http://localh
 Para usar com login e sincronização:
 
 1. Crie um projeto gratuito no [Supabase](https://supabase.com) e rode o SQL de [`supabase/migrations`](supabase/migrations) no SQL Editor.
-2. Em **Authentication → Email Templates → Magic Link**, inclua o código no e-mail, por exemplo `<p>Seu código: {{ .Token }}</p>`.
-3. Gere as chaves de push com `npx web-push generate-vapid-keys`.
-4. Copie `.env.example` para `.env.local` e preencha os valores.
+2. Gere as chaves de push com `npx web-push generate-vapid-keys`.
+3. Copie `.env.example` para `.env.local` e preencha os valores.
 
 ## Deploy
 
 1. Importe o repositório na [Vercel](https://vercel.com/new) e cadastre as mesmas variáveis do `.env.example`.
 2. Depois do primeiro deploy, rode [`supabase/cron.sql`](supabase/cron.sql) no Supabase, trocando a URL do app e o `CRON_SECRET`.
-3. No Supabase, em **Authentication → URL Configuration**, coloque a URL do app em *Site URL*.
+3. No Supabase, em **Authentication → URL Configuration**, coloque a URL do app em *Site URL*, para que o link de confirmação do cadastro volte para o app.
 
 ### Notificações no iPhone
 

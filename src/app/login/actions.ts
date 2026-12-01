@@ -5,48 +5,63 @@ import { z } from "zod";
 import { isEmailAllowed } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
+export type LoginMode = "signin" | "signup";
+
 export interface LoginState {
-  step: "email" | "code";
+  mode: LoginMode;
   email: string;
   error?: string;
+  notice?: string;
 }
 
-const emailSchema = z.email("Digite um e-mail válido.");
-const codeSchema = z.string().regex(/^\d{6,10}$/, "O código tem só números.");
+const credentialsSchema = z.object({
+  email: z.email("Digite um e-mail válido."),
+  password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
+});
 
 /**
- * Sign-in uses a one-time code instead of a magic link: on iPhone the
- * installed app and Safari do not share cookies, so a link would sign in the
- * wrong one.
+ * E-mail and password sign-in. A magic link would not work for the installed
+ * iPhone app: links open in Safari, which does not share cookies with it.
  */
-export async function sendCode(_: LoginState, form: FormData): Promise<LoginState> {
-  const parsed = emailSchema.safeParse(String(form.get("email") ?? "").trim());
-  if (!parsed.success) return { step: "email", email: "", error: parsed.error.issues[0].message };
+export async function authenticate(state: LoginState, form: FormData): Promise<LoginState> {
+  const mode: LoginMode = form.get("mode") === "signup" ? "signup" : "signin";
+  const parsed = credentialsSchema.safeParse({
+    email: String(form.get("email") ?? "").trim(),
+    password: String(form.get("password") ?? ""),
+  });
+  if (!parsed.success) {
+    return { mode, email: String(form.get("email") ?? ""), error: parsed.error.issues[0].message };
+  }
 
-  const email = parsed.data;
+  const { email, password } = parsed.data;
   if (!isEmailAllowed(email)) {
-    return { step: "email", email, error: "Este app é pessoal e este e-mail não tem acesso." };
+    return { mode, email, error: "Este app é pessoal e este e-mail não tem acesso." };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email });
-  if (error) return { step: "email", email, error: "Não consegui enviar o código. Tente de novo." };
 
-  return { step: "code", email };
-}
+  if (mode === "signup") {
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) return { mode, email, error: "Não consegui criar a conta. Tente de novo." };
+    if (!data.session) {
+      return {
+        mode: "signin",
+        email,
+        notice: "Conta criada. Confirme pelo link que enviei para o seu e-mail e depois entre aqui.",
+      };
+    }
+    redirect("/");
+  }
 
-export async function verifyCode(state: LoginState, form: FormData): Promise<LoginState> {
-  const parsed = codeSchema.safeParse(String(form.get("code") ?? "").trim());
-  if (!parsed.success) return { ...state, error: parsed.error.issues[0].message };
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({
-    email: state.email,
-    token: parsed.data,
-    type: "email",
-  });
-  if (error) return { ...state, error: "Código inválido ou expirado." };
-
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    const unconfirmed = error.code === "email_not_confirmed";
+    return {
+      mode,
+      email,
+      error: unconfirmed ? "Confirme seu e-mail pelo link que enviei antes de entrar." : "E-mail ou senha incorretos.",
+    };
+  }
   redirect("/");
 }
 
