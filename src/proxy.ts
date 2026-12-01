@@ -7,7 +7,7 @@ const PUBLIC_PATHS = ["/login", "/auth", "/demo", "/api/cron"];
 /** Refreshes the Supabase session cookie and sends visitors to /login. */
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
 
   // Not configured yet: the public demo is the only thing to show.
